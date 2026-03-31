@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>沉浸式寧靜閱讀空間</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'space-black': '#0f0f0f',
+                        'soft-bone': '#e5e5e0',
+                        'muted-gray': '#666666',
+                        'lab-accent': '#00f0ff',
+                        'deep-forest': '#1A302B',
+                        'pure-blue': '#0000FF',
+                        'sepia-brown': '#5F4B32'
+                    },
+                    letterSpacing: {
+                        widest: '0.25em',
+                        tightest: '-0.05em'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 自定義滑鼠標效果 */
+        :root {
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="3" fill="none" stroke="white" stroke-width="1"/><line x1="16" y1="8" x2="16" y2="24" stroke="white" stroke-width="1"/><line x1="8" y1="16" x2="24" y2="16" stroke="white" stroke-width="1"/></svg>') 16 16, auto;
+        }
+
+        a, button {
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="5" fill="none" stroke="cyan" stroke-width="2"/><line x1="16" y1="4" x2="16" y2="28" stroke="cyan" stroke-width="1"/><line x1="4" y1="16" x2="28" y2="16" stroke="cyan" stroke-width="1"/></svg>') 16 16, pointer !important;
+        }
+
+        body {
+            background-color: #0f0f0f;
+            color: #e5e5e0;
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            scroll-behavior: smooth;
+            overflow-x: hidden;
+        }
+
+        #star-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .text-reveal {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .scroll-indicator {
+            width: 1px;
+            height: 60px;
+            background: linear-gradient(to bottom, transparent, #e5e5e0);
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            animation: scroll-line 2s infinite ease-in-out;
+        }
+
+        @keyframes scroll-line {
+            0% { transform: scaleY(0); transform-origin: top; }
+            50% { transform: scaleY(1); transform-origin: top; }
+            50.1% { transform: scaleY(1); transform-origin: bottom; }
+            100% { transform: scaleY(0); transform-origin: bottom; }
+        }
+
+        .audio-playing span {
+            animation: audio-wave 1s infinite ease-in-out;
+        }
+        @keyframes audio-wave {
+            0%, 100% { height: 4px; }
+            50% { height: 16px; }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <canvas id="star-canvas"></canvas>
+
+    <div class="fixed top-8 right-8 z-[60] flex items-center gap-4 mix-blend-difference">
+        <button id="audio-toggle" class="flex items-end gap-[2px] h-5 group">
+            <span class="w-[2px] h-4 bg-soft-bone transition-all duration-300"></span>
+            <span class="w-[2px] h-2 bg-soft-bone transition-all duration-300" style="animation-delay: 0.2s"></span>
+            <span class="w-[2px] h-5 bg-soft-bone transition-all duration-300" style="animation-delay: 0.4s"></span>
+            <span class="w-[2px] h-3 bg-soft-bone transition-all duration-300" style="animation-delay: 0.6s"></span>
+        </button>
+        <span class="text-[10px] font-mono text-soft-bone/40 tracking-widest uppercase hidden md:block" id="audio-status">撥放音樂: Off</span>
+    </div>
+    
+    <audio id="bg-music" loop>
+        <source src="https://image2url.com/r2/default/audio/1774920747026-c68e4642-2d4e-40fa-8e48-20d0d445a07e.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="fixed top-0 left-0 w-full h-[1px] bg-white/10 z-50">
+        <div id="progress" class="h-full bg-white/60 w-0"></div>
+    </div>
+
+    <nav class="fixed top-0 w-full p-8 z-40 mix-blend-difference">
+        <div class="max-w-screen-xl mx-auto flex justify-between items-center text-[10px] tracking-[0.4em] uppercase">
+            <span>A-mei原味衣物</span>
+        </div>
+    </nav>
+
+    <main class="relative z-10">
+        <section class="min-h-screen flex flex-col items-start justify-center text-left px-8 md:px-32">
+            <div class="flex flex-wrap items-center gap-4 mb-8">
+                <h1 class="text-reveal text-sm tracking-[0.5em] opacity-60 font-light">7-11交貨便超取自助下單區🛒</h1>
+                <button onclick="scrollToCTA()" class="text-reveal px-3 py-1 border border-white/20 text-[10px] tracking-widest uppercase hover:bg-white hover:text-black transition-all duration-500">
+                    快速前往下單連結 ↓
+                </button>
+            </div>
+            
+            <h2 class="text-reveal text-xl md:text-2xl font-light tracking-widest leading-loose max-w-4xl whitespace-pre-line">
+                ☑ 小褲一定會穿滿一整天喔。
+                ☑ 不露點慰慰影片約3-4分鐘。
+                ☑ 賣場有分別，挑款與不挑款兩個賣場。
+                ☑ 下單後請私訊我，跟我說你喜歡味道偏清淡還是偏濃。
+                ☑ 提供email給我，取貨後會將照片或有加購影片等傳給您。
+                
+                下單後私訊我跟我說你喜歡味道偏清淡還是偏濃
+                購買物品皆會附該物品一張免費穿照，證明是A-mei本人穿的喔。
+            </h2>
+            <div class="scroll-indicator !left-8 md:!left-32"></div>
+        </section>
+
+        <section class="py-40 px-8 max-w-3xl mx-auto">
+            <div class="text-reveal mb-12">
+                <h3 class="text-3xl tracking-tight">Underwear-內衣褲區👙</h3>
+            </div>
+            <div class="text-reveal text-lg text-muted-gray leading-loose font-light">
+                <p>
+                    U-1.原味內褲 含穿照 不挑款500。 挑款650<br>
+                    U-2.原味內褲含穿照+慰過  不挑款700。 挑款850<br>
+                    U-3.原味內褲含穿照+尿尿不擦 不挑款700。 挑款850<br>
+                    U-4.原味內褲含穿照+慰過+尿尿不擦 不挑款800。 挑款950<br>
+                    U-5.原味內褲含穿照+慰過+不露點慰慰影片  不挑款1100。 挑款1250<br>
+                    U-6.原味內褲含穿照+慰過+尿尿不擦+不露點慰慰影片  不挑款1200。 挑款1350<br>
+                    U-7.原味內衣 單件內衣不挑款450  含穿照不挑款900<br>
+                    U-8.成套內衣褲含穿照+小褲慰過1500   不含穿照1050<br>
+                    U-9.成套內衣褲含穿照+小褲慰過+不露點慰慰影片 1500<br>
+                    U-10.運動流汗上衣t-shirt+衣服穿整天  含穿照  600<br>
+                    U-11.日常睡覺穿小可愛穿一週 含穿照 800<br>
+                </p>
+            </div>
+        </section>
+
+        <section class="py-40 px-8 max-w-3xl mx-auto">
+            <div class="text-reveal mb-8">
+                <h3 class="text-3xl mb-12 tracking-tight">sock-襪襪區🧦</h3>
+            </div>
+            <div class="text-reveal space-y-12 text-lg text-muted-gray leading-loose font-light">
+                <p>
+                    s-1. 原味棉質短襪穿1天 含穿照 200<br>
+                    s-2. 原味棉質短襪穿2天 含穿照 300<br>
+                    s-3. 原味棉質短襪穿3天 含穿照 400<br>
+                    s-4. 原味棉質短襪穿4天 含穿照 500<br>
+                    s-5. 原味棉質短襪穿5天 含穿照 600<br>
+                    s-6. 原味棉質短襪穿6天 含穿照 700<br>
+                    s-7. 原味棉質短襪穿7天 含穿照 800<br>
+                    s-8. 加購：脫襪襪影片 150<br>
+                </p>
+            </div>
+        </section>
+
+        <section class="py-40 px-8 max-w-3xl mx-auto">
+            <div class="text-reveal mb-8">
+                <h3 class="text-3xl mb-12 tracking-tight">Stockings-✿♥ 絲襪區 ♥✿</h3>
+            </div>
+            <div class="text-reveal space-y-12 text-lg text-muted-gray leading-loose font-light">
+                <p>
+                    S-1. 黑色 或 膚色絲襪穿1天 500<br>
+                    S-2. 黑色 或 膚色絲襪穿2天 600<br>
+                    S-3. 黑色 或 膚色絲襪穿3天 700<br>
+                    S-4. 黑色 或 膚色絲襪穿4天 800<br>
+                    S-5. 黑色 或 膚色絲襪穿5天 900<br>
+                    S-6. 黑色 或 膚色絲襪穿6天 1000<br>
+                    S-7. 黑色 或 膚色絲襪穿7天 1100<br>
+                    S-8. 加購：脫絲襪影片 150<br>
+                </p>
+            </div>
+        </section>
+
+        <section id="cta-section" class="py-60 px-8 text-center flex flex-col items-center">
+            <div class="text-reveal mb-12">
+                <p class="text-sm tracking-widest mb-4 opacity-40">如果您已準備好採取下一步</p>
+                <h4 class="text-3xl font-light italic">讓對話在靜謐中開始。</h4>
+            </div>
+
+            <div class="text-reveal grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl">
+                <a href="https://example.com/not-picked" target="_blank" class="px-8 py-4 border border-white/20 text-soft-bone text-xs tracking-widest hover:bg-deep-forest hover:text-white transition-all duration-700 flex items-center justify-center">
+                    不挑款-賣場
+                </a>
+                <a href="https://example.com/picked" target="_blank" class="px-8 py-4 border border-white/20 text-white text-xs tracking-widest hover:bg-pure-blue hover:text-white transition-all duration-700 flex items-center justify-center">
+                    挑款-賣場
+                </a>
+                <a href="https://docs.google.com/forms/d/e/1FAIpQLSd7MGXE7ML9prvWIatlgJ06OCiPOo-ME8Hm8pffqQ4vLOhFZg/viewform" target="_blank" class="px-8 py-4 border border-white/20 text-white text-xs tracking-widest hover:bg-sepia-brown hover:text-white transition-all duration-700 flex items-center justify-center">
+                    客服-填寫信箱或客製化需求
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="py-12 border-t border-white/5 text-center text-[10px] tracking-widest text-muted-gray uppercase relative z-10 bg-space-black">
+        © 2026 THE MINIMALIST LAB. ALL RIGHTS RESERVED.
+    </footer>
+
+    <script>
+        function scrollToCTA() {
+            const element = document.getElementById('cta-section');
+            if (element) {
+                element.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        const audio = document.getElementById('bg-music');
+        const audioBtn = document.getElementById('audio-toggle');
+        const audioStatus = document.getElementById('audio-status');
+        let isPlaying = false;
+
+        audioBtn.addEventListener('click', () => {
+            if (isPlaying) {
+                audio.pause();
+                audioBtn.classList.remove('audio-playing');
+                audioStatus.innerText = '撥放音樂: Off';
+            } else {
+                audio.play().catch(e => console.log("Blocked"));
+                audioBtn.classList.add('audio-playing');
+                audioStatus.innerText = '撥放音樂: On';
+            }
+            isPlaying = !isPlaying;
+        });
+
+        // --- WebGL Background ---
+        let scene, camera, renderer, starSystem, heartSystem;
+        let mouse = new THREE.Vector2(-100, -100);
+        
+        function initWebGL() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 5;
+            
+            renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('star-canvas'), antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            // 1. 遠處星星
+            const starGeometry = new THREE.BufferGeometry();
+            const starVertices = [];
+            for (let i = 0; i < 4000; i++) {
+                starVertices.push((Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50 - 20);
+            }
+            starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+            const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.015, transparent: true, opacity: 0.3 });
+            starSystem = new THREE.Points(starGeometry, starMaterial);
+            scene.add(starSystem);
+
+            // 2. 近處交互愛心
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'white';
+            ctx.font = '50px serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🤍', 32, 32);
+            const heartTexture = new THREE.CanvasTexture(canvas);
+
+            const heartGeometry = new THREE.BufferGeometry();
+            const heartCount = 100;
+            const heartPos = [];
+            const heartOpacities = new Float32Array(heartCount);
+            const heartSizes = new Float32Array(heartCount);
+            
+            for (let i = 0; i < heartCount; i++) {
+                heartPos.push((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 8, (Math.random() * 3));
+                heartOpacities[i] = 0.2;
+                heartSizes[i] = 0.1;
+            }
+            
+            heartGeometry.setAttribute('position', new THREE.Float32BufferAttribute(heartPos, 3));
+            heartGeometry.setAttribute('opacity', new THREE.BufferAttribute(heartOpacities, 1));
+            heartGeometry.setAttribute('customSize', new THREE.BufferAttribute(heartSizes, 1));
+            
+            const heartMaterial = new THREE.ShaderMaterial({
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                uniforms: {
+                    uTexture: { value: heartTexture }
+                },
+                vertexShader: `
+                    attribute float opacity;
+                    attribute float customSize;
+                    varying float vOpacity;
+                    void main() {
+                        vOpacity = opacity;
+                        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                        gl_PointSize = customSize * (300.0 / -mvPosition.z);
+                        gl_Position = projectionMatrix * mvPosition;
+                    }
+                `,
+                fragmentShader: `
+                    uniform sampler2D uTexture;
+                    varying float vOpacity;
+                    void main() {
+                        // 修正愛心方向：將 gl_PointCoord 的 Y 座標反轉 (1.0 - y) 確保尖端朝下
+                        vec2 uv = vec2(gl_PointCoord.x, 1.0 - gl_PointCoord.y);
+                        vec4 tex = texture2D(uTexture, uv);
+                        gl_FragColor = vec4(tex.rgb, tex.a * vOpacity);
+                    }
+                `
+            });
+
+            heartSystem = new THREE.Points(heartGeometry, heartMaterial);
+            scene.add(heartSystem);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = Date.now() * 0.001;
+            const positions = heartSystem.geometry.attributes.position.array;
+            const opacities = heartSystem.geometry.attributes.opacity.array;
+            const sizes = heartSystem.geometry.attributes.customSize.array;
+
+            const vector = new THREE.Vector3(mouse.x, mouse.y, 0.5);
+            vector.unproject(camera);
+            const dir = vector.sub(camera.position).normalize();
+            const distance = -camera.position.z / dir.z;
+            const mouseWorld = camera.position.clone().add(dir.multiplyScalar(distance));
+
+            for(let i = 0; i < opacities.length; i++) {
+                const idx = i * 3;
+                const px = positions[idx];
+                const py = positions[idx+1];
+                const pz = positions[idx+2];
+                const dx = px - mouseWorld.x;
+                const dy = py - mouseWorld.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                
+                let targetOpacity = 0.15;
+                let targetSize = 0.12;
+                if (dist < 2.0) {
+                    const influence = 1.0 - (dist / 2.0);
+                    targetOpacity = 0.15 + (influence * 0.75);
+                    targetSize = 0.12 + (influence * 0.5);
+                }
+                opacities[i] += (targetOpacity - opacities[i]) * 0.1;
+                sizes[i] += (targetSize - sizes[i]) * 0.1;
+                positions[idx+1] += Math.sin(time + px) * 0.001;
+            }
+
+            heartSystem.geometry.attributes.opacity.needsUpdate = true;
+            heartSystem.geometry.attributes.customSize.needsUpdate = true;
+            heartSystem.geometry.attributes.position.needsUpdate = true;
+            starSystem.rotation.y += 0.0001;
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        gsap.registerPlugin(ScrollTrigger);
+        window.onload = () => {
+            initWebGL();
+            animate();
+            gsap.to('.text-reveal', { y: 0, opacity: 1, duration: 1.5, stagger: 0.2, ease: "expo.out" });
+            gsap.to('#progress', { width: '100%', ease: 'none', scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: 0.3 } });
+        };
+    </script>
+</body>
+</html>
